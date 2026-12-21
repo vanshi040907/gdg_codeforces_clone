@@ -1,5 +1,8 @@
+require("dotenv").config(); // safe even if app.js already loaded it
+const { Pool, types } = require("pg");
 
-const { Pool } = require("pg");
+// BIGINT (our id columns) comes back as a string by default. Convert it to a number.
+types.setTypeParser(20, (value) => parseInt(value, 10));
 
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL
