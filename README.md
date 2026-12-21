@@ -1184,10 +1184,10 @@ Update this section regularly to get an overall picture of project progress.
 | Initial project planning       | ✅ Completed |
 | Requirements finalization      | ⬜ Pending   |
 | Architecture design            | ⬜ Pending   |
-| GitHub repository setup        | ⬜ Pending   |
+| GitHub repository setup        | ✅ Completed |
 | Frontend setup                 | ⬜ Pending   |
-| Backend setup                  | ⬜ Pending   |
-| Database setup                 | ⬜ Pending   |
+| Backend setup                  | ✅ Completed |
+| Database setup                 | ✅ Completed |
 | Authentication                 | ⬜ Pending   |
 | Problem management             | ⬜ Pending   |
 | Judge prototype                | ⬜ Pending   |
