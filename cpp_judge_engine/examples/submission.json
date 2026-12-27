@@ -1,0 +1,11 @@
+{
+  "language": "cpp17",
+  "sourceCode": "#include <iostream>\nint main() { long long a, b; std::cin >> a >> b; std::cout << a + b << '\\n'; }",
+  "testCases": [
+    { "input": "5 7\n", "expectedOutput": "12\n" },
+    { "input": "-2 9\n", "expectedOutput": "7\n" },
+    { "input": "1000000000 1000000000\n", "expectedOutput": "2000000000\n" }
+  ],
+  "timeLimitMs": 2000,
+  "memoryLimitMb": 128
+}

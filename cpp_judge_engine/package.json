@@ -1,0 +1,17 @@
+{
+  "name": "cpp-judge-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone, sandboxed C++ judge service for a competitive programming project",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node --env-file=.env src/index.js",
+    "client": "node --env-file=.env examples/client.mjs",
+    "build:sandbox": "docker build -t cpp-judge:local .",
+    "test": "node --test test/unit.test.js test/api.test.js",
+    "test:docker": "node --test test/docker.integration.test.js"
+  }
+}
