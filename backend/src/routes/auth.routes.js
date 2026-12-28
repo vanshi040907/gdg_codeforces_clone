@@ -120,24 +120,96 @@ router.post('/login', async (req, res) => {
 // ---------- POST /api/auth/refresh ----------
 // The access token expires after 15 minutes. The frontend calls this to get a new one.
 // The browser sends the refresh-token cookie automatically.
+
 router.post('/refresh', async (req, res) => {
   const token = req.cookies.refresh_token;
-  if (!token) return res.status(401).json({ error: 'Please log in again' });
 
-  const result = await pool.query(
-    `SELECT u.id, u.role, u.is_active, t.expires_at, t.revoked_at
-     FROM refresh_tokens t JOIN users u ON u.id = t.user_id
-     WHERE t.token_hash = $1`,
-    [hashToken(token)]
-  );
-  const row = result.rows[0];
-
-  if (!row || row.revoked_at || !row.is_active || new Date(row.expires_at) < new Date()) {
-    return res.status(401).json({ error: 'Please log in again' });
+  if (!token) {
+    return res.status(401).json({
+      error: 'Please log in again'
+    });
   }
 
-  res.json({ accessToken: makeAccessToken(row) });
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const result = await client.query(
+      `SELECT u.id, u.role, u.is_active, t.id AS token_id,
+              t.expires_at, t.revoked_at
+       FROM refresh_tokens t
+       JOIN users u ON u.id = t.user_id
+       WHERE t.token_hash = $1
+       FOR UPDATE OF t`,
+      [hashToken(token)]
+    );
+
+    const row = result.rows[0];
+
+    if (!row || row.revoked_at || !row.is_active ||
+        new Date(row.expires_at) < new Date()) {
+      await client.query('ROLLBACK');
+
+      res.clearCookie('refresh_token', cookieOptions);
+
+      return res.status(401).json({
+        error: 'Please log in again'
+      });
+    }
+
+    // Revoke the old refresh token.
+    await client.query(
+      `UPDATE refresh_tokens
+       SET revoked_at = NOW()
+       WHERE id = $1`,
+      [row.token_id]
+    );
+
+    // Generate a new refresh token.
+    const newRefreshToken = crypto.randomBytes(48).toString('hex');
+
+    const expiresAt = new Date(
+      Date.now() + REFRESH_DAYS * 24 * 60 * 60 * 1000
+    );
+
+    // Save only its hash.
+    await client.query(
+      `INSERT INTO refresh_tokens
+       (user_id, token_hash, expires_at, user_agent, ip_address)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        row.id,
+        hashToken(newRefreshToken),
+        expiresAt,
+        (req.get('user-agent') || '').slice(0, 255),
+        req.ip
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    // Send the new refresh token through an HttpOnly cookie.
+    res.cookie('refresh_token', newRefreshToken, cookieOptions);
+
+    return res.json({
+      accessToken: makeAccessToken(row)
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+
+    console.error('Token refresh failed:', error.message);
+
+    return res.status(500).json({
+      error: 'Failed to refresh token'
+    });
+
+  } finally {
+    client.release();
+  }
 });
+
 
 // ---------- POST /api/auth/logout ----------
 // Marks the refresh token as revoked, so it can never be used again.
