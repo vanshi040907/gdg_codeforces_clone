@@ -146,6 +146,7 @@ router.get('/:id', authenticate, async (req, res) => {
              JOIN test_cases tc ON tc.id = sr.test_case_id
              WHERE sr.submission_id = $1
              ORDER BY tc.position ASC`,
+
             [submissionId]
         );
 
@@ -380,7 +381,8 @@ router.post('/', authenticate, async (req, res) => {
                 // Notify only the user who made this submission.
                 const io = req.app.get('io');
 
-                if (io) {
+                               if (io) {
+                    // Notify the user who made this submission.
                     io.to(`user:${req.user.id}`).emit(
                         'submission:updated',
                         {
@@ -391,6 +393,15 @@ router.post('/', authenticate, async (req, res) => {
                             timeMs: result.maxTimeMs ?? null
                         }
                     );
+
+                    // Notify registered participants that contest
+                    // leaderboard data may have changed.
+                    if (contestId) {
+                        io.to(`contest:${contestId}`).emit(
+                            'leaderboard:updated',
+                            { contestId }
+                        );
+                    }
                 }
             })
             .catch(async (error) => {

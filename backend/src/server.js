@@ -62,10 +62,59 @@ io.on("connection", (socket) => {
     socket.join(`user:${userId}`);
 
     console.log(`User ${userId} connected:`, socket.id);
+    // Allow registered participants to join their contest room.
+    socket.on("contest:join", async (data, acknowledge) => {
+        try {
+            const contestId = Number(data?.contestId);
 
+            if (
+                !Number.isSafeInteger(contestId) ||
+                contestId <= 0
+            ) {
+                return acknowledge?.({
+                    success: false,
+                    error: "Invalid contest ID"
+                });
+            }
+
+            // Verify that this user is registered for the contest.
+            const result = await pool.query(
+                `SELECT 1
+                 FROM contest_participants
+                 WHERE contest_id = $1
+                   AND user_id = $2`,
+                [contestId, userId]
+            );
+
+            if (result.rows.length === 0) {
+                return acknowledge?.({
+                    success: false,
+                    error: "You are not registered for this contest"
+                });
+            }
+
+            socket.join(`contest:${contestId}`);
+
+            acknowledge?.({
+                success: true,
+                message: "Joined contest room"
+            });
+
+        } catch (error) {
+            console.error("Contest room join failed:", error.message);
+
+            acknowledge?.({
+                success: false,
+                error: "Could not join contest room"
+            });
+        }
+    });
+
+    // Handle socket disconnection separately.
     socket.on("disconnect", () => {
         console.log(`User ${userId} disconnected:`, socket.id);
     });
+
 });
 
 // Start the server.
